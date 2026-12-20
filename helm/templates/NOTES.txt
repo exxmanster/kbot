@@ -1,0 +1,10 @@
+kbot {{ .Chart.AppVersion }} is installed as the release "{{ .Release.Name }}".
+
+The bot starts as soon as the Secret "{{ .Values.secret.name }}" holds its Telegram token under the key "{{ .Values.secret.key }}".
+If you have not created the Secret yet:
+
+  kubectl create secret generic {{ .Values.secret.name }} --namespace {{ .Release.Namespace }} --from-literal={{ .Values.secret.key }}=<your token>
+
+Check that the bot is running:
+
+  kubectl logs --namespace {{ .Release.Namespace }} deployment/{{ include "kbot.fullname" . }}

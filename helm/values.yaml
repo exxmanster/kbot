@@ -1,0 +1,56 @@
+# Default values for kbot.
+
+# The bot polls Telegram, and Telegram allows one poller per token: keep a single replica.
+replicaCount: 1
+
+# The image is <repository>/kbot:<tag>-<arch>.
+# Set arch to the architecture of your cluster nodes: amd64 or arm64.
+image:
+  repository: docker.io/exxman
+  tag: v1.1.0
+  arch: amd64
+  pullPolicy: IfNotPresent
+
+# Secret with the bot token from @BotFather: its name, the environment variable the bot
+# reads and the key that holds the token. The chart does not create the Secret, so the
+# token stays out of Helm values. Create it before you install the chart:
+#   kubectl create secret generic kbot --from-literal=token=<your token>
+secret:
+  name: kbot
+  env: TELE_TOKEN
+  key: token
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+podAnnotations: {}
+podLabels: {}
+
+# The bot needs no privileges: it runs as an unprivileged user on a read-only filesystem.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65534
+  runAsGroup: 65534
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# The bot itself takes about 10 MiB. The limit leaves room for an amd64 image
+# emulated on arm64 nodes, which takes about 55 MiB.
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

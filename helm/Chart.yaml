@@ -1,0 +1,11 @@
+apiVersion: v2
+name: kbot
+description: kbot, a small Telegram bot written in Go
+type: application
+home: https://github.com/exxmanster/kbot
+
+# Version of the chart itself. Raise it with every change to the chart.
+version: 0.1.0
+
+# Version of the bot that the chart installs by default.
+appVersion: "v1.1.0"

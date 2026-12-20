@@ -10,7 +10,7 @@ A small Telegram bot written in Go with [cobra](https://github.com/spf13/cobra) 
 |---|---|
 | `/start` | greeting and the list of commands |
 | `/help` | the list of commands |
-| `/version` | the bot version, e.g. `kbot v1.0.0` |
+| `/version` | the bot version, e.g. `kbot v1.1.0` |
 | `/ping` | `pong` |
 | `hello`, `hi`, `привіт` | a greeting with the version |
 | `?` | the list of commands |
@@ -63,8 +63,8 @@ Any other pair works too: `make build TARGETOS=linux TARGETARCH=386`.
 
 ## Docker image
 
-The [Dockerfile](Dockerfile) uses the Go image from Quay (`quay.io/projectquay/golang`) instead of Docker Hub,
-and images are tagged for GitHub Container Registry (`ghcr.io/exxmanster/kbot`). It follows the
+Ready images are on Docker Hub: [`exxman/kbot`](https://hub.docker.com/r/exxman/kbot). The
+[Dockerfile](Dockerfile) builds with the Go image from Quay (`quay.io/projectquay/golang`) and follows the
 [cross-compilation](https://docs.docker.com/build/building/multi-platform/#cross-compilation) pattern:
 the build stage runs on the host's own platform and Go compiles for the target one, so the binary
 in the image is native for the target.
@@ -74,14 +74,15 @@ make image              # image for the platform of this Docker host, e.g. linux
 make image-linux        # linux/amd64
 make image-arm          # linux/arm64, runs natively on Apple Silicon Macs
 make image-windows      # windows/amd64 on a nanoserver base, see the note below
-make push               # push the image to ghcr.io (after docker login ghcr.io)
+make push               # push the image to Docker Hub (after docker login)
 make clean              # remove binaries and the image (docker rmi)
 ```
 
-Tags look like `ghcr.io/exxmanster/kbot:v1.0.0-linux-arm64`. Run the bot from an image:
+Linux images are tagged `<version>-<arch>`, for example `exxman/kbot:v1.1.0-arm64`. The Windows image adds
+the OS: `v1.1.0-windows-amd64`. Run the bot from an image:
 
 ```bash
-docker run --rm -e TELE_TOKEN ghcr.io/exxmanster/kbot:v1.0.0-linux-arm64
+docker run --rm -e TELE_TOKEN exxman/kbot:v1.1.0-arm64
 ```
 
 All targets use plain `docker build --platform <os>/<arch>`, no buildx. The Windows image can be built
@@ -89,6 +90,28 @@ on Linux or macOS, but only a Docker engine with the containerd image store can 
 since Docker Engine 29; in Docker Desktop: Settings → General → "Use containerd for pulling and storing
 images"). Push it with `make push IMAGE_OS=windows IMAGE_ARCH=amd64` and run it on a Windows host in
 Windows containers mode.
+
+## Kubernetes
+
+Every [release](https://github.com/exxmanster/kbot/releases) includes a [Helm](https://helm.sh) chart.
+The bot reads its token from a Secret, so create the Secret first:
+
+```bash
+read -s TELE_TOKEN      # paste the token and press Enter, it is not shown
+kubectl create secret generic kbot --from-literal=token="$TELE_TOKEN"
+helm install kbot https://github.com/exxmanster/kbot/releases/download/v1.1.0/kbot-0.1.0.tgz
+```
+
+Check that the bot has started, then write to it in Telegram:
+
+```bash
+kubectl logs deployment/kbot      # kbot v1.1.0 started as @your_bot
+```
+
+The chart runs the `amd64` image by default. On `arm64` nodes, for example in a local cluster on an
+Apple Silicon Mac, add `--set image.arch=arm64`. All settings are in [helm/values.yaml](helm/values.yaml).
+
+Remove the bot with `helm uninstall kbot` and `kubectl delete secret kbot`.
 
 ## Project layout
 
@@ -100,4 +123,5 @@ cmd/reply.go     reply logic for text, help text, command menu
 cmd/version.go   `kbot version`, set at build time via -ldflags
 Makefile         build, cross-builds, images, tests
 Dockerfile       multi-platform image: Linux on scratch, Windows on nanoserver
+helm/            Helm chart for Kubernetes
 ```
