@@ -180,6 +180,27 @@ job offers **Build with Parameters**.
 
 ![Pipeline script from SCM](pipeline/jenkins-pipeline.png)
 
+## GitLab CI
+
+[.gitlab-ci.yml](.gitlab-ci.yml) is the Jenkins pipeline migrated to GitLab. It runs in the copy of this
+repository on GitLab.com, [gitlab.com/exxmanster/kbot](https://gitlab.com/exxmanster/kbot): **Build > Pipelines >
+Run pipeline** shows the same parameters as a form, and a push runs the pipeline with the defaults.
+
+| Jenkins (`pipeline/jenkins.groovy`) | GitLab CI (`.gitlab-ci.yml`) |
+|---|---|
+| `parameters`: `choice` and `booleanParam` | `variables` with `options` and `description`: the **Run pipeline** form |
+| `agent any`: the controller with Go, make and the Docker CLI | an `image` for every job, on the GitLab.com runners |
+| the Docker engine of the host through its socket | the Docker-in-Docker service `docker:29-dind` |
+| `stage` with `when { expression { ... } }` | `stages` and jobs with `rules: - if:` |
+| `checkout scm` | the runner clones the repository; `GIT_DEPTH: 0` keeps the tags for `git describe` |
+| `archiveArtifacts` | `artifacts: paths:`; the image goes to the push job as `image.tar` |
+| the credential `ghcr` with `withCredentials` | `CI_REGISTRY_USER` and `CI_REGISTRY_PASSWORD`, which GitLab gives every job |
+| `post { cleanup { make clean } }` | nothing: every job starts in a new container |
+| the Stage View plugin | the pipeline graph, built in |
+
+Push publishes the linux image to the container registry of the GitLab project,
+`registry.gitlab.com/exxmanster/kbot`.
+
 ## Kubernetes
 
 Every [release](https://github.com/exxmanster/kbot/releases) includes a [Helm](https://helm.sh) chart.
@@ -217,4 +238,5 @@ helm/            Helm chart for Kubernetes
 argocd/          ArgoCD Application that deploys the chart from develop
 .github/         CI/CD workflow for GitHub Actions
 pipeline/        Jenkins pipeline and the Jenkins image that runs it
+.gitlab-ci.yml   the same pipeline for GitLab CI
 ```
