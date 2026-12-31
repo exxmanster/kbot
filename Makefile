@@ -65,8 +65,11 @@ macos:
 windows:
 	$(MAKE) build TARGETOS=windows TARGETARCH=amd64 OUT=dist/$(APP)-windows-amd64.exe
 
+# --provenance=false pushes a plain single-platform manifest. With the provenance attestation the
+# registry gets an index, and nodes of another architecture (an arm64 test cluster on an Apple
+# Silicon Mac) refuse to pull the amd64 image from it instead of running it under emulation.
 image:
-	docker build --platform $(IMAGE_OS)/$(IMAGE_ARCH) --build-arg VERSION=$(VERSION) -t $(IMAGE_TAG) .
+	docker build --platform $(IMAGE_OS)/$(IMAGE_ARCH) --provenance=false --build-arg VERSION=$(VERSION) -t $(IMAGE_TAG) .
 
 image-linux:
 	$(MAKE) image IMAGE_OS=linux IMAGE_ARCH=amd64

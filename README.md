@@ -119,6 +119,10 @@ flowchart LR
 3. **ArgoCD** watches `helm/` in `develop`. It notices the new commit within three minutes, renders the chart
    and replaces the bot's Pod with one that runs the new image.
 
+On the very first run GitHub created the package `ghcr.io/exxmanster/kbot` and linked it to this repository,
+but refused the push itself with `denied`. Re-running the failed job pushed the image. The package is public,
+like the repository.
+
 To deploy the bot with ArgoCD, create the namespace and the Secret with the token, then add the
 [Application](argocd/kbot.yaml):
 
