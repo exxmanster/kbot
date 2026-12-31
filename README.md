@@ -63,9 +63,10 @@ Any other pair works too: `make build TARGETOS=linux TARGETARCH=386`.
 
 ## Docker image
 
-Ready images are on Docker Hub: [`exxman/kbot`](https://hub.docker.com/r/exxman/kbot). The
-[Dockerfile](Dockerfile) builds with the Go image from Quay (`quay.io/projectquay/golang`) and follows the
-[cross-compilation](https://docs.docker.com/build/building/multi-platform/#cross-compilation) pattern:
+The [CI/CD workflow](#cicd) publishes images to GitHub Container Registry:
+[`ghcr.io/exxmanster/kbot`](https://github.com/exxmanster/kbot/pkgs/container/kbot). Release v1.1.0 is also on
+Docker Hub as [`exxman/kbot`](https://hub.docker.com/r/exxman/kbot). The [Dockerfile](Dockerfile) builds with the
+Go image from Quay (`quay.io/projectquay/golang`) and follows the [cross-compilation](https://docs.docker.com/build/building/multi-platform/#cross-compilation) pattern:
 the build stage runs on the host's own platform and Go compiles for the target one, so the binary
 in the image is native for the target.
 
@@ -74,15 +75,15 @@ make image              # image for the platform of this Docker host, e.g. linux
 make image-linux        # linux/amd64
 make image-arm          # linux/arm64, runs natively on Apple Silicon Macs
 make image-windows      # windows/amd64 on a nanoserver base, see the note below
-make push               # push the image to Docker Hub (after docker login)
+make push               # push the image to ghcr.io (after docker login ghcr.io)
 make clean              # remove binaries and the image (docker rmi)
 ```
 
-Linux images are tagged `<version>-<arch>`, for example `exxman/kbot:v1.1.0-arm64`. The Windows image adds
-the OS: `v1.1.0-windows-amd64`. Run the bot from an image:
+Tags are `<version>-<os>-<arch>`, where the version is the last release tag and the commit, for example
+`ghcr.io/exxmanster/kbot:v1.1.0-a1b2c3d-linux-amd64`. Run the bot from an image:
 
 ```bash
-docker run --rm -e TELE_TOKEN exxman/kbot:v1.1.0-arm64
+docker run --rm -e TELE_TOKEN ghcr.io/exxmanster/kbot:v1.1.0-a1b2c3d-linux-amd64
 ```
 
 All targets use plain `docker build --platform <os>/<arch>`, no buildx. The Windows image can be built
@@ -90,6 +91,43 @@ on Linux or macOS, but only a Docker engine with the containerd image store can 
 since Docker Engine 29; in Docker Desktop: Settings → General → "Use containerd for pulling and storing
 images"). Push it with `make push IMAGE_OS=windows IMAGE_ARCH=amd64` and run it on a Windows host in
 Windows containers mode.
+
+## CI/CD
+
+Every push to the `develop` branch goes through the [workflow](.github/workflows/cicd.yaml) on GitHub Actions,
+and [ArgoCD](https://argo-cd.readthedocs.io) deploys the result to Kubernetes:
+
+```mermaid
+flowchart LR
+    dev([Developer]) -- git push --> develop[(develop branch)]
+    develop -- push event --> ci
+    subgraph actions [GitHub Actions]
+        ci[CI: make test, build the linux/amd64 image] --> cd[CD: write the new tag to helm/values.yaml]
+    end
+    ci -- docker push --> ghcr[(ghcr.io/exxmanster/kbot)]
+    cd -- git push --> develop
+    argocd[ArgoCD] -- watches helm/ --> develop
+    argocd -- syncs the Helm chart --> k8s[Kubernetes: Deployment kbot]
+    ghcr -- image pull --> k8s
+    k8s -- long polling --> tg([Telegram])
+```
+
+1. **CI** runs the unit tests, builds the image for `linux/amd64` and pushes it to ghcr.io with the built-in
+   `GITHUB_TOKEN`. The tag is `<last release tag>-<commit>`, for example `v1.1.0-a1b2c3d`.
+2. **CD** writes this tag to `image.tag` in [helm/values.yaml](helm/values.yaml) and commits the change to
+   `develop`. A push made with `GITHUB_TOKEN` does not start the workflow again.
+3. **ArgoCD** watches `helm/` in `develop`. It notices the new commit within three minutes, renders the chart
+   and replaces the bot's Pod with one that runs the new image.
+
+To deploy the bot with ArgoCD, create the namespace and the Secret with the token, then add the
+[Application](argocd/kbot.yaml):
+
+```bash
+kubectl create namespace kbot
+read -s TELE_TOKEN      # paste the token and press Enter, it is not shown
+kubectl create secret generic kbot -n kbot --from-literal=token="$TELE_TOKEN"
+kubectl apply -f argocd/kbot.yaml
+```
 
 ## Kubernetes
 
@@ -108,8 +146,9 @@ Check that the bot has started, then write to it in Telegram:
 kubectl logs deployment/kbot      # kbot v1.1.0 started as @your_bot
 ```
 
-The chart runs the `amd64` image by default. On `arm64` nodes, for example in a local cluster on an
-Apple Silicon Mac, add `--set image.arch=arm64`. All settings are in [helm/values.yaml](helm/values.yaml).
+The chart from this release runs the `amd64` image from Docker Hub by default. On `arm64` nodes, for example
+in a local cluster on an Apple Silicon Mac, add `--set image.arch=arm64`. All settings of the current chart
+are in [helm/values.yaml](helm/values.yaml).
 
 Remove the bot with `helm uninstall kbot` and `kubectl delete secret kbot`.
 
@@ -124,4 +163,6 @@ cmd/version.go   `kbot version`, set at build time via -ldflags
 Makefile         build, cross-builds, images, tests
 Dockerfile       multi-platform image: Linux on scratch, Windows on nanoserver
 helm/            Helm chart for Kubernetes
+argocd/          ArgoCD Application that deploys the chart from develop
+.github/         CI/CD workflow for GitHub Actions
 ```

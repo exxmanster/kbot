@@ -1,6 +1,7 @@
 APP      := kbot
-REGISTRY ?= docker.io/exxman
-VERSION  ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+REGISTRY ?= ghcr.io/exxmanster
+# The last release tag and the commit, e.g. v1.1.0-a1b2c3d
+VERSION  ?= $(shell git describe --tags --abbrev=0 2>/dev/null || echo v0.0.0)-$(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
 LDFLAGS  := -s -w -X github.com/exxmanster/kbot/cmd.appVersion=$(VERSION)
 
 # Binaries: the host OS/arch by default, override with TARGETOS=... TARGETARCH=...
@@ -12,10 +13,8 @@ OUT        ?= $(APP)
 # Apple Silicon Mac or linux/amd64 on a usual Linux box.
 IMAGE_OS   ?= $(shell docker version --format '{{.Server.Os}}')
 IMAGE_ARCH ?= $(shell docker version --format '{{.Server.Arch}}')
-# Linux images are tagged <version>-<arch>, the form the Helm chart expects.
-# Images for another OS add its name: <version>-windows-amd64.
-IMAGE_SUFFIX = $(if $(filter linux,$(IMAGE_OS)),$(IMAGE_ARCH),$(IMAGE_OS)-$(IMAGE_ARCH))
-IMAGE_TAG    = $(REGISTRY)/$(APP):$(VERSION)-$(IMAGE_SUFFIX)
+# Tags are <version>-<os>-<arch>, the form the Helm chart expects: v1.1.0-a1b2c3d-linux-amd64
+IMAGE_TAG   = $(REGISTRY)/$(APP):$(VERSION)-$(IMAGE_OS)-$(IMAGE_ARCH)
 
 .PHONY: help format lint test build run linux arm macos windows \
         image image-linux image-arm image-windows push clean

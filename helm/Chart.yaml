@@ -5,7 +5,7 @@ type: application
 home: https://github.com/exxmanster/kbot
 
 # Version of the chart itself. Raise it with every change to the chart.
-version: 0.1.0
+version: 0.2.0
 
 # Version of the bot that the chart installs by default.
 appVersion: "v1.1.0"

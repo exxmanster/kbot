@@ -17,6 +17,8 @@ RUN make build TARGETOS=$TARGETOS TARGETARCH=$TARGETARCH VERSION=$VERSION OUT=/o
 
 # Linux image (amd64, arm64, ...): just the binary and CA certificates for the Telegram API.
 FROM scratch AS release-linux
+# Links the image in ghcr.io to this repository.
+LABEL org.opencontainers.image.source=https://github.com/exxmanster/kbot
 COPY --from=builder /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem /etc/ssl/certs/ca-certificates.crt
 COPY --from=builder /out/kbot /kbot
 ENTRYPOINT ["/kbot"]
