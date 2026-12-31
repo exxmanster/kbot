@@ -8,7 +8,7 @@ replicaCount: 1
 image:
   registry: ghcr.io
   repository: exxmanster/kbot
-  tag: v1.1.0-a621c13
+  tag: v1.1.0-4376fed
   os: linux
   arch: amd64
   pullPolicy: IfNotPresent
