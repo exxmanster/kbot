@@ -17,7 +17,7 @@ IMAGE_ARCH ?= $(shell docker version --format '{{.Server.Arch}}')
 IMAGE_TAG   = $(REGISTRY)/$(APP):$(VERSION)-$(IMAGE_OS)-$(IMAGE_ARCH)
 
 .PHONY: help format lint test build run linux arm macos windows \
-        image image-linux image-arm image-windows push clean
+        image image-linux image-arm image-windows image-tag push clean
 
 help:
 	@echo "make format        - gofmt the code"
@@ -35,6 +35,7 @@ help:
 	@echo "make image-linux   - linux/amd64 image"
 	@echo "make image-arm     - linux/arm64 image (also runs natively on Apple Silicon Macs)"
 	@echo "make image-windows - windows/amd64 image (runs on a Windows Docker host)"
+	@echo "make image-tag     - print the image tag, e.g. for a smoke test in CI"
 	@echo "make push          - push the image to $(REGISTRY)"
 	@echo "make clean         - remove binaries and the image"
 
@@ -79,6 +80,9 @@ image-arm:
 
 image-windows:
 	$(MAKE) image IMAGE_OS=windows IMAGE_ARCH=amd64
+
+image-tag:
+	@echo $(IMAGE_TAG)
 
 push:
 	docker push $(IMAGE_TAG)
