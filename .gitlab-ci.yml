@@ -80,8 +80,9 @@ build:
     - apk add --no-cache make git
 
 # Images are built only for Linux, the OS of the Kubernetes nodes. The runners are amd64, so the
-# smoke test starts only an amd64 image: an arm64 one would need emulation.
-image:
+# smoke test starts only an amd64 image: an arm64 one would need emulation. A job cannot be called
+# "image": GitLab reads that top-level key as the default image of all jobs.
+build-image:
   extends: .docker
   stage: image
   rules:
@@ -108,7 +109,7 @@ push:
   rules:
     - if: $PUSH == "true" && $OS == "linux"
   needs:
-    - image
+    - build-image
   script:
     - docker load -i image.tar
     - echo "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
