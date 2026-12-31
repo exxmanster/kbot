@@ -133,6 +133,53 @@ kubectl create secret generic kbot -n kbot --from-literal=token="$TELE_TOKEN"
 kubectl apply -f argocd/kbot.yaml
 ```
 
+## Jenkins
+
+[pipeline/jenkins.groovy](pipeline/jenkins.groovy) is a declarative Jenkins pipeline for a parameterized
+multi-platform build. A developer picks the platform in **Build with Parameters** or keeps the defaults:
+
+| Parameter | What it does | Default |
+|---|---|---|
+| `OS` | target OS: `linux`, `darwin` or `windows` | `linux` |
+| `ARCH` | target architecture: `amd64` or `arm64` | `amd64` |
+| `SKIP_TESTS` | skips `make test` | off |
+| `SKIP_LINT` | skips `make lint` (`go vet`) | off |
+| `PUSH` | pushes the linux image to ghcr.io | off |
+
+![Build with Parameters](pipeline/jenkins-job.png)
+
+The stages are Clone, Lint, Test, Build, Image and Push. Build cross-compiles `dist/kbot-<os>-<arch>` for any
+pair and archives it in Jenkins. Image builds the container image for `linux` and runs it once to print the
+version. Push needs a "Username with password" credential with the id `ghcr`: a GitHub user and a token with
+the `write:packages` scope.
+
+![Stage View: linux/amd64, linux/arm64, darwin/arm64 and windows/amd64 without tests](pipeline/jenkins-stages.png)
+
+The job runs on the Jenkins controller itself (`agent any`), so the controller needs git, Go, make and the
+Docker CLI. [pipeline/jenkins/Dockerfile](pipeline/jenkins/Dockerfile) adds them to the official Jenkins image,
+together with the Pipeline, Git and Stage View plugins. Images are built by the Docker engine of the host
+through its socket:
+
+```bash
+docker build -t kbot-jenkins pipeline/jenkins
+docker run -d --name jenkins -p 127.0.0.1:8080:8080 \
+  -v jenkins_home:/var/jenkins_home \
+  -v /var/run/docker.sock:/var/run/docker.sock --group-add 0 \
+  kbot-jenkins
+```
+
+This Jenkins has no setup wizard and no login, and it controls the Docker engine of the host, so keep it on
+`127.0.0.1` of your own machine. `--group-add 0` gives the `jenkins` user the group of the Docker socket, which
+is `root` in Docker Desktop. On a Linux host use the group of the socket there:
+`--group-add $(stat -c %g /var/run/docker.sock)`.
+
+Open http://localhost:8080, create a **Pipeline** item and choose **Pipeline script from SCM**, **Git**, the
+repository `https://github.com/exxmanster/kbot.git`, the branch `*/main` and the script path
+`pipeline/jenkins.groovy`. The first build runs with the defaults and registers the parameters, after it the
+job offers **Build with Parameters**.
+
+![Pipeline script from SCM](pipeline/jenkins-pipeline.png)
+
 ## Kubernetes
 
 Every [release](https://github.com/exxmanster/kbot/releases) includes a [Helm](https://helm.sh) chart.
@@ -169,4 +216,5 @@ Dockerfile       multi-platform image: Linux on scratch, Windows on nanoserver
 helm/            Helm chart for Kubernetes
 argocd/          ArgoCD Application that deploys the chart from develop
 .github/         CI/CD workflow for GitHub Actions
+pipeline/        Jenkins pipeline and the Jenkins image that runs it
 ```
