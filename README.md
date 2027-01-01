@@ -12,6 +12,7 @@ A small Telegram bot written in Go with [cobra](https://github.com/spf13/cobra) 
 | `/help` | the list of commands |
 | `/version` | the bot version, e.g. `kbot v1.1.0` |
 | `/ping` | `pong` |
+| `/uptime` | how long the bot has been running, e.g. `Up for 2h 5m (kbot v1.1.0)` |
 | `hello`, `hi`, `привіт` | a greeting with the version |
 | `?` | the list of commands |
 | any other text | echoes it back: `You said: …` |

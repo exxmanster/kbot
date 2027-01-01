@@ -3,6 +3,7 @@ package cmd
 import (
 	"strings"
 	"testing"
+	"time"
 
 	telebot "gopkg.in/telebot.v4"
 )
@@ -69,5 +70,31 @@ func TestHumanSize(t *testing.T) {
 		if got := humanSize(in); got != want {
 			t.Errorf("humanSize(%d) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestHumanDuration(t *testing.T) {
+	tests := map[time.Duration]string{
+		0:                               "0s",
+		999 * time.Millisecond:          "0s",
+		45 * time.Second:                "45s",
+		3*time.Minute + 12*time.Second:  "3m 12s",
+		2*time.Hour + 5*time.Minute:     "2h 5m",
+		2 * time.Hour:                   "2h",
+		4*24*time.Hour + time.Hour:      "4d 1h",
+		4*24*time.Hour + 30*time.Minute: "4d",
+		26*time.Hour + 59*time.Second:   "1d 2h",
+	}
+	for in, want := range tests {
+		if got := humanDuration(in); got != want {
+			t.Errorf("humanDuration(%s) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestUptimeReply(t *testing.T) {
+	want := "Up for 1h 30m (kbot v1.2.0)"
+	if got := uptimeReply(90*time.Minute, "v1.2.0"); got != want {
+		t.Errorf("uptimeReply = %q, want %q", got, want)
 	}
 }

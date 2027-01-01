@@ -10,6 +10,9 @@ import (
 	telebot "gopkg.in/telebot.v4"
 )
 
+// startedAt is when the bot began polling; /uptime counts from it.
+var startedAt = time.Now()
+
 var kbotCmd = &cobra.Command{
 	Use:     "kbot",
 	Aliases: []string{"start"},
@@ -38,6 +41,7 @@ environment variable.
 		}
 		registerHandlers(bot)
 
+		startedAt = time.Now()
 		log.Printf("kbot %s started as @%s", appVersion, bot.Me.Username)
 		bot.Start()
 	},
@@ -76,6 +80,9 @@ func registerHandlers(bot *telebot.Bot) {
 	})
 	bot.Handle("/ping", func(c telebot.Context) error {
 		return c.Send("pong")
+	})
+	bot.Handle("/uptime", func(c telebot.Context) error {
+		return c.Send(uptimeReply(time.Since(startedAt), appVersion))
 	})
 
 	bot.Handle(telebot.OnText, func(c telebot.Context) error {
